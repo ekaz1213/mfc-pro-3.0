@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>МФЦ Про - Учёт смен</title>
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', sans-serif; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); min-height: 100vh; }
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .loading { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #0f172a; display: flex; justify-content: center; align-items: center; z-index: 9999; }
+        .spinner { width: 50px; height: 50px; border: 4px solid rgba(255,255,255,0.3); border-top-color: #f59e0b; border-radius: 50%; animation: spin 0.8s linear infinite; }
+        .admin-layout { display: flex; min-height: 100vh; }
+        .admin-sidebar { width: 280px; background: linear-gradient(180deg, #0f172a 0%, #020617 100%); color: white; position: fixed; height: 100vh; overflow-y: auto; transition: transform 0.3s; z-index: 100; }
+        .admin-main { flex: 1; margin-left: 280px; padding: 24px; animation: fadeInUp 0.5s; }
+        .sidebar-header { padding: 28px 24px; border-bottom: 1px solid rgba(255,255,255,0.1); text-align: center; }
+        .logo-icon { font-size: 2.5rem; color: #f59e0b; margin-bottom: 8px; }
+        .sidebar-header h2 { font-size: 1.3rem; letter-spacing: 2px; }
+        .sidebar-header p { font-size: 0.7rem; opacity: 0.6; margin-top: 4px; }
+        .sidebar-nav { padding: 20px 0; }
+        .nav-item { padding: 14px 24px; display: flex; align-items: center; gap: 14px; cursor: pointer; transition: all 0.3s; color: rgba(255,255,255,0.7); margin: 4px 12px; border-radius: 12px; }
+        .nav-item i { width: 24px; }
+        .nav-item:hover { background: rgba(245,158,11,0.2); color: #f59e0b; transform: translateX(5px); }
+        .nav-item.active { background: #f59e0b; color: #0f172a; box-shadow: 0 4px 15px rgba(245,158,11,0.4); }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 24px; margin-bottom: 32px; }
+        .stat-card { background: white; border-radius: 24px; padding: 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.08); transition: all 0.3s; }
+        .stat-card:hover { transform: translateY(-5px); }
+        .stat-card .label { color: #64748b; font-size: 0.875rem; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+        .stat-card .value { font-size: 2rem; font-weight: 800; color: #f59e0b; }
+        .card { background: white; border-radius: 24px; padding: 28px; margin-bottom: 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.08); }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 15px; border-bottom: 2px solid #f1f5f9; padding-bottom: 16px; }
+        .card-header h3 { font-size: 1.3rem; font-weight: 600; color: #1e293b; display: flex; align-items: center; gap: 10px; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 14px 12px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+        th { background: #f8fafc; font-weight: 600; }
+        tr:hover { background: #f8fafc; }
+        .btn { padding: 10px 20px; border-radius: 12px; border: none; cursor: pointer; font-weight: 500; transition: all 0.3s; display: inline-flex; align-items: center; gap: 8px; font-size: 0.875rem; }
+        .btn-primary { background: #f59e0b; color: #0f172a; }
+        .btn-primary:hover { background: #d97706; transform: translateY(-2px); }
+        .btn-success { background: #10b981; color: white; }
+        .btn-danger { background: #ef4444; color: white; }
+        .btn-warning { background: #f59e0b; color: #0f172a; }
+        .btn-secondary { background: #64748b; color: white; }
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; margin-bottom: 8px; font-weight: 500; color: #1e293b; }
+        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 12px 16px; border: 2px solid #e2e8f0; border-radius: 12px; font-size: 0.875rem; }
+        .form-group input:focus { outline: none; border-color: #f59e0b; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); backdrop-filter: blur(5px); justify-content: center; align-items: center; z-index: 1000; }
+        .modal.active { display: flex; }
+        .modal-content { background: white; border-radius: 28px; padding: 32px; max-width: 500px; width: 90%; max-height: 80vh; overflow-y: auto; }
+        .status-badge { display: inline-block; padding: 6px 14px; border-radius: 50px; font-size: 0.75rem; font-weight: 600; }
+        .status-active { background: #dbeafe; color: #1e40af; }
+        .status-assigned { background: #fef3c7; color: #d97706; }
+        .status-completed { background: #d1fae5; color: #059669; }
+        .status-paid { background: #e0e7ff; color: #4338ca; }
+        .status-rejected { background: #fee2e2; color: #dc2626; }
+        .status-final-rejected { background: #7f1d1d; color: white; }
+        .status-archived { background: #e2e8f0; color: #475569; }
+        .code-display { font-size: 2.5rem; font-weight: 800; letter-spacing: 8px; text-align: center; padding: 24px; background: #f8fafc; border-radius: 20px; font-family: monospace; border: 2px dashed #f59e0b; color: #f59e0b; }
+        .shift-item { background: white; border-radius: 20px; padding: 20px; margin-bottom: 16px; border: 1px solid #e2e8f0; transition: all 0.3s; }
+        .shift-item:hover { transform: translateX(5px); border-color: #f59e0b; }
+        .free-spots { font-size: 0.75rem; color: #10b981; margin-top: 8px; }
+        .free-spots.full { color: #ef4444; }
+        .receipt { background: linear-gradient(135deg, #ffffff 0%, #fef3c7 100%); border-radius: 24px; padding: 28px; border: 2px solid #f59e0b; box-shadow: 0 20px 40px rgba(245,158,11,0.2); }
+        .receipt-header { text-align: center; border-bottom: 2px dashed #f59e0b; padding-bottom: 20px; margin-bottom: 20px; }
+        .receipt-header h4 { color: #d97706; font-size: 1.4rem; font-weight: 800; }
+        .receipt-row { display: flex; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid #fef3c7; }
+        .receipt-row .label { font-weight: 700; color: #b45309; }
+        .receipt-row .value { font-weight: 800; color: #1e293b; }
+        .receipt-total { background: #f59e0b; border-radius: 20px; padding: 20px; margin-top: 20px; text-align: center; }
+        .receipt-total .value { color: white; font-size: 1.8rem; font-weight: 800; }
+        .mobile-menu-btn { display: none; position: fixed; top: 20px; left: 20px; z-index: 101; background: #f59e0b; color: #0f172a; border: none; border-radius: 12px; padding: 12px; cursor: pointer; }
+        @media (max-width: 768px) { .admin-sidebar { transform: translateX(-100%); } .admin-sidebar.show { transform: translateX(0); } .admin-main { margin-left: 0; padding: 16px; } .mobile-menu-btn { display: block; } .stats-grid { grid-template-columns: 1fr; } }
+        .login-container { min-height: 100vh; display: flex; justify-content: center; align-items: center; padding: 20px; background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); }
+        .login-card { background: white; border-radius: 40px; padding: 48px; width: 100%; max-width: 440px; box-shadow: 0 30px 60px rgba(0,0,0,0.3); text-align: center; }
+        .login-card h1 { font-size: 2rem; color: #f59e0b; margin-bottom: 8px; }
+        .toggle-login { text-align: center; margin-top: 20px; color: #f59e0b; cursor: pointer; }
+        .alert { padding: 14px 18px; border-radius: 16px; margin-bottom: 20px; }
+        .alert-info { background: #dbeafe; color: #1e40af; }
+        .alert-success { background: #d1fae5; color: #059669; }
+        .alert-warning { background: #fef3c7; color: #d97706; }
+        .alert-error { background: #fee2e2; color: #dc2626; }
+        .rejection-reason { background: #fee2e2; padding: 12px; border-radius: 12px; margin-top: 12px; font-size: 0.875rem; color: #dc2626; }
+        .badge-retry { background: #f59e0b; color: #0f172a; padding: 2px 8px; border-radius: 20px; font-size: 0.7rem; margin-left: 8px; }
+    </style>
+</head>
+<body>
+<div id="app"><div class="loading"><div class="spinner"></div></div></div>
+
+<script>
+    // ==================== БАЗА ДАННЫХ ====================
+    const DB_NAME = 'mfc_final_v10';
+    const DB_VERSION = 1;
+    let db = null;
+    let currentUser = null;
+    let currentEmployee = null;
+    let currentView = 'dashboard';
+    let isReady = false;
+
+    function openDatabase() {
+        return new Promise((resolve, reject) => {
+            const request = indexedDB.open(DB_NAME, DB_VERSION);
+            request.onerror = () => reject(request.error);
+            request.onsuccess = () => { db = request.result; resolve(db); };
+            request.onupgradeneeded = (event) => {
+                const db = event.target.result;
+                if (!db.objectStoreNames.contains('employees')) db.createObjectStore('employees', { keyPath: 'id' });
+                if (!db.objectStoreNames.contains('shifts')) db.createObjectStore('shifts', { keyPath: 'id' });
+                if (!db.objectStoreNames.contains('assignments')) db.createObjectStore('assignments', { keyPath: 'id', autoIncrement: true });
+                if (!db.objectStoreNames.contains('receipts')) db.createObjectStore('receipts', { keyPath: 'id', autoIncrement: true });
+                if (!db.objectStoreNames.contains('settings')) db.createObjectStore('settings', { keyPath: 'key' });
+            };
+        });
+    }
+
+    async function getAll(storeName) {
+        if (!db) await openDatabase();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(storeName, 'readonly');
+            tx.objectStore(storeName).getAll().onsuccess = e => resolve(e.target.result || []);
+            tx.onerror = () => reject(tx.error);
+        });
+    }
+
+    async function get(storeName, key) {
+        if (!db) await openDatabase();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(storeName, 'readonly');
+            tx.objectStore(storeName).get(key).onsuccess = e => resolve(e.target.result);
+            tx.onerror = () => reject(tx.error);
+        });
+    }
+
+    async function put(storeName, data) {
+        if (!db) await openDatabase();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(storeName, 'readwrite');
+            tx.objectStore(storeName).put(data).onsuccess = e => resolve(e.target.result);
+            tx.onerror = () => reject(tx.error);
+        });
+    }
+
+    async function del(storeName, key) {
+        if (!db) await openDatabase();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(storeName, 'readwrite');
+            tx.objectStore(storeName).delete(key).onsuccess = () => resolve();
+            tx.onerror = () => reject(tx.error);
+        });
+    }
+
+    // ==================== АВТОРИЗАЦИЯ ====================
+    async function hashPassword(password) {
+        const encoder = new TextEncoder();
+        const hash = await crypto.subtle.digest('SHA-256', encoder.encode(password));
+        return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    async function adminLogin(id, password) {
+        const hashed = await hashPassword(password);
+        const admin = await get('settings', 'admin');
+        if (admin && admin.id === id && admin.passwordHash === hashed) {
+            currentUser = { id, role: 'admin', name: 'Администратор' };
+            sessionStorage.setItem('currentUser', JSON.stringify(currentUser));
+            return true;
+        }
+        return false;
+    }
+
+    async function employeeLogin(empId, password) {
+        const hashed = await hashPassword(password);
+        const employee = await get('employees', empId);
+        if (employee && employee.passwordHash === hashed && employee.active !== false) {
+            currentEmployee = employee;
+            sessionStorage.setItem('currentEmployee', JSON.stringify(currentEmployee));
+            return true;
+        }
+        return false;
+    }
+
+    // ==================== УПРАВЛЕНИЕ СОТРУДНИКАМИ ====================
+    async function createEmployee(data) {
+        const hashed = await hashPassword(data.password);
+        const initialCode = Math.floor(100000 + Math.random() * 900000).toString();
+        await put('employees', {
+            id: data.id, name: data.name, passwordHash: hashed, position: data.position || '', phone: data.phone || '',
+            active: true, paymentCode: initialCode, paymentCodeExpires: new Date(Date.now() + 24 * 3600000).toISOString(),
+            createdAt: new Date().toISOString()
+        });
+    }
+
+    async function updateEmployee(id, data) {
+        const emp = await get('employees', id);
+        if (emp) { Object.assign(emp, data); if (data.password) emp.passwordHash = await hashPassword(data.password); await put('employees', emp); }
+        return emp;
+    }
+
+    async function regenerateEmployeeCode(employeeId) {
+        const employee = await get('employees', employeeId);
+        if (!employee) throw new Error('Сотрудник не найден');
+        const newCode = Math.floor(100000 + Math.random() * 900000).toString();
+        employee.paymentCode = newCode;
+        employee.paymentCodeExpires = new Date(Date.now() + 24 * 3600000).toISOString();
+        await put('employees', employee);
+        return newCode;
+    }
+
+    async function verifyEmployeeCode(employeeId, code) {
+        const employee = await get('employees', employeeId);
+        if (!employee || !employee.paymentCode) return false;
+        if (employee.paymentCode !== code) return false;
+        if (new Date(employee.paymentCodeExpires) < new Date()) return false;
+        return true;
+    }
+
+    // ==================== УПРАВЛЕНИЕ СМЕНАМИ ====================
+    async function createShift(data) {
+        await put('shifts', {
+            id: `s_${Date.now()}_${Math.random().toString(36).substr(2, 8)}`,
+            name: data.name, date: data.date, startTime: data.startTime || '09:00', endTime: data.endTime || '18:00',
+            hours: parseFloat(data.hours), rate: parseFloat(data.rate), description: data.description || '',
+            location: data.location || '', maxEmployees: parseInt(data.maxEmployees) || 2, status: 'active',
+            createdAt: new Date().toISOString()
+        });
+    }
+
+    async function updateShift(id, data) {
+        const shift = await get('shifts', id);
+        if (shift) { Object.assign(shift, data); await put('shifts', shift); }
+        return shift;
+    }
+
+    async function deleteShift(id) {
+        const assignments = await getAll('assignments');
+        for (const a of assignments.filter(a => a.shiftId === id)) await del('assignments', a.id);
+        await del('shifts', id);
+    }
+
+    // ==================== НАЗНАЧЕНИЕ СМЕН (С ПРАВИЛЬНЫМ СЧЁТЧИКОМ) ====================
+    // СЧИТАЕМ ТОЛЬКО АКТИВНЫЕ НАЗНАЧЕНИЯ (assigned или in_progress)
+    async function getActiveAssignmentsCount(shiftId) {
+        const all = await getAll('assignments');
+        return all.filter(a => a.shiftId === shiftId && (a.status === 'assigned' || a.status === 'in_progress')).length;
+    }
+
+    async function assignShiftToEmployee(shiftId, employeeId) {
+        const shift = await get('shifts', shiftId);
+        if (!shift || shift.status !== 'active') throw new Error('Смена недоступна');
+        
+        const employee = await get('employees', employeeId);
+        if (!employee || employee.active === false) throw new Error('Сотрудник не найден');
+        
+        // ПРОВЕРКА ЛИМИТА ТОЛЬКО ПО АКТИВНЫМ
+        const activeCount = await getActiveAssignmentsCount(shiftId);
+        if (activeCount >= shift.maxEmployees) {
+            throw new Error(`❌ Лимит мест: ${shift.maxEmployees}. Все места заняты.`);
+        }
+        
+        const allAssignments = await getAll('assignments');
+        const alreadyAssigned = allAssignments.find(a => 
+            a.shiftId === shiftId && a.employeeId === employeeId && (a.status === 'assigned' || a.status === 'in_progress')
+        );
+        if (alreadyAssigned) throw new Error('❌ Вы уже взяли эту смену');
+        
+        const rejectedExists = allAssignments.find(a => 
+            a.shiftId === shiftId && a.employeeId === employeeId && (a.status === 'rejected' || a.status === 'final_rejected')
+        );
+        if (rejectedExists) throw new Error('❌ У вас была отклонена эта смена, повторно взять нельзя');
+        
+        await put('assignments', {
+            shiftId, employeeId, employeeName: employee.name, shiftName: shift.name, shiftDate: shift.date,
+            status: 'assigned', assignedAt: new Date().toISOString(),
+            amount: shift.hours * shift.rate,
+            paid: false, rejected: false, rejectionReason: null, retryCount: 0
+        });
+    }
+
+    async function getAssignmentsByEmployee(employeeId) {
+        const all = await getAll('assignments');
+        return all.filter(a => a.employeeId === employeeId);
+    }
+
+    async function updateAssignmentStatus(id, status, rejectionReason = null) {
+        const assignment = await get('assignments', id);
+        if (assignment) {
+            assignment.status = status;
+            if (status === 'completed') assignment.completedAt = new Date().toISOString();
+            if (status === 'rejected') {
+                assignment.rejected = true;
+                assignment.rejectionReason = rejectionReason;
+                assignment.rejectedAt = new Date().toISOString();
+            }
+            if (status === 'final_rejected') {
+                assignment.rejected = true;
+                assignment.rejectionReason = rejectionReason;
+                assignment.rejectedAt = new Date().toISOString();
+            }
+            await put('assignments', assignment);
+        }
+        return assignment;
+    }
+
+    // ОДНА ПОПЫТКА ИСПРАВИТЬ
+    async function retryRejectedAssignment(assignmentId) {
+        const assignment = await get('assignments', assignmentId);
+        
+        if (!assignment || assignment.status !== 'rejected') {
+            throw new Error('Можно повторять только отклонённые смены');
+        }
+        
+        if (assignment.retryCount >= 1) {
+            assignment.status = 'final_rejected';
+            await put('assignments', assignment);
+            throw new Error('❌ У вас была одна попытка исправить. Смена окончательно отклонена.');
+        }
+        
+        const rejectedDate = new Date(assignment.rejectedAt);
+        const daysPassed = (Date.now() - rejectedDate) / (1000 * 3600 * 24);
+        if (daysPassed > 3) {
+            assignment.status = 'final_rejected';
+            await put('assignments', assignment);
+            throw new Error('❌ Прошло больше 3 дней. Смена окончательно закрыта.');
+        }
+        
+        assignment.status = 'assigned';
+        assignment.rejected = false;
+        assignment.rejectionReason = null;
+        assignment.retryCount = (assignment.retryCount || 0) + 1;
+        assignment.retriedAt = new Date().toISOString();
+        
+        await put('assignments', assignment);
+        
+        return { success: true };
+    }
+
+    async function approveAndPayAssignment(id) {
+        const assignment = await get('assignments', id);
+        if (!assignment || assignment.status !== 'completed') throw new Error('Смена не выполнена');
+        if (assignment.paid) throw new Error('Смена уже оплачена');
+        
+        assignment.paid = true;
+        assignment.paidAt = new Date().toISOString();
+        await put('assignments', assignment);
+        
+        const receiptNumber = `П-${new Date().getFullYear()}-${Math.floor(Math.random() * 1000000).toString().padStart(6, '0')}`;
+        const receipt = {
+            receiptNumber: receiptNumber,
+            assignmentId: assignment.id,
+            employeeId: assignment.employeeId,
+            employeeName: assignment.employeeName,
+            shiftName: assignment.shiftName,
+            shiftDate: assignment.shiftDate,
+            amount: assignment.amount,
+            paidAt: new Date().toISOString(),
+            paidBy: currentUser?.id || 'admin'
+        };
+        await put('receipts', receipt);
+        
+        // АРХИВИРУЕМ СМЕНУ ПОСЛЕ ВЫПЛАТЫ
+        const shift = await get('shifts', assignment.shiftId);
+        if (shift && shift.status === 'active') {
+            shift.status = 'archived';
+            await put('shifts', shift);
+        }
+        
+        const employeeAssignments = await getAssignmentsByEmployee(assignment.employeeId);
+        const allCompleted = employeeAssignments.filter(a => a.status === 'completed');
+        const allPaid = allCompleted.every(a => a.paid === true);
+        let newCode = null;
+        if (allPaid && allCompleted.length > 0) {
+            newCode = await regenerateEmployeeCode(assignment.employeeId);
+        }
+        
+        return { success: true, receipt, newCode };
+    }
+
+    async function deleteAssignment(id) { await del('assignments', id); }
+
+    async function getReceiptsByEmployee(employeeId) {
+        const all = await getAll('receipts');
+        return all.filter(r => r.employeeId === employeeId).sort((a,b) => new Date(b.paidAt) - new Date(a.paidAt));
+    }
+
+    async function getAllReceipts() {
+        return await getAll('receipts');
+    }
+
+    // ==================== QR-КОД ====================
+    function showQrCode(shiftId, shiftName) {
+        const modal = document.getElementById('qrModal');
+        const container = document.getElementById('qrCodeContainer');
+        const url = window.location.href.split('?')[0] + '?shift=' + shiftId;
+        container.innerHTML = '';
+        new QRCode(container, { text: url, width: 250, height: 250 });
+        document.getElementById('qrShiftName').innerText = shiftName;
+        modal.classList.add('active');
+    }
+    function closeQrModal() { document.getElementById('qrModal').classList.remove('active'); }
+
+    // ==================== ОТРИСОВКА ====================
+    async function render() {
+        const app = document.getElementById('app');
+        if (!isReady) {
+            app.innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+            return;
+        }
+        
+        if (currentUser) {
+            const allShifts = await getAll('shifts');
+            const employees = await getAll('employees');
+            const assignments = await getAll('assignments');
+            const receipts = await getAllReceipts();
+            const pendingCount = assignments.filter(a => a.status === 'completed' && !a.paid && !a.rejected).length;
+            const totalPaid = receipts.reduce((s, r) => s + r.amount, 0);
+            const activeShifts = allShifts.filter(s => s.status === 'active');
+            const archivedShifts = allShifts.filter(s => s.status === 'archived');
+            
+            app.innerHTML = `
+                <button class="mobile-menu-btn" onclick="window.toggleSidebar()"><i class="fas fa-bars"></i></button>
+                <div class="admin-layout">
+                    <div class="admin-sidebar" id="sidebar">
+                        <div class="sidebar-header">
+                            <div class="logo-icon"><i class="fas fa-landmark"></i></div>
+                            <h2>МФЦ ПРО</h2>
+                            <p>Учёт смен сотрудников</p>
+                        </div>
+                        <div class="sidebar-nav">
+                            <div class="nav-item ${currentView === 'dashboard' ? 'active' : ''}" onclick="window.setView('dashboard')"><i class="fas fa-chart-line"></i> Дашборд</div>
+                            <div class="nav-item ${currentView === 'shifts' ? 'active' : ''}" onclick="window.setView('shifts')"><i class="fas fa-calendar-alt"></i> Смены</div>
+                            <div class="nav-item ${currentView === 'archive' ? 'active' : ''}" onclick="window.setView('archive')"><i class="fas fa-archive"></i> Архив</div>
+                            <div class="nav-item ${currentView === 'pending' ? 'active' : ''}" onclick="window.setView('pending')"><i class="fas fa-clock"></i> На проверку ${pendingCount > 0 ? `<span style="background:#ef4444;padding:2px 8px;border-radius:20px;margin-left:8px;">${pendingCount}</span>` : ''}</div>
+                            <div class="nav-item ${currentView === 'employees' ? 'active' : ''}" onclick="window.setView('employees')"><i class="fas fa-users"></i> Сотрудники</div>
+                            <div class="nav-item ${currentView === 'assignments' ? 'active' : ''}" onclick="window.setView('assignments')"><i class="fas fa-tasks"></i> Назначения</div>
+                            <div class="nav-item ${currentView === 'receipts' ? 'active' : ''}" onclick="window.setView('receipts')"><i class="fas fa-receipt"></i> Квитанции</div>
+                            <div class="nav-item" onclick="window.logout()"><i class="fas fa-sign-out-alt"></i> Выход</div>
+                        </div>
+                    </div>
+                    <div class="admin-main">
+                        ${await renderAdminView(currentView, activeShifts, archivedShifts, employees, assignments, receipts, totalPaid, pendingCount)}
+                    </div>
+                </div>
+                <div id="qrModal" class="modal"><div class="modal-content" style="text-align:center"><h3><i class="fas fa-qrcode"></i> QR-код смены</h3><p id="qrShiftName" style="margin:10px 0;color:#64748b"></p><div id="qrCodeContainer" style="display:flex;justify-content:center;margin:20px 0"></div><button class="btn btn-secondary" onclick="window.closeQrModal()"><i class="fas fa-times"></i> Закрыть</button></div></div>
+                <div id="receiptModal" class="modal"><div class="modal-content" id="receiptModalContent"></div></div>
+            `;
+        } else if (currentEmployee) {
+            const allShifts = await getAll('shifts');
+            const myAssignments = await getAssignmentsByEmployee(currentEmployee.id);
+            
+            const myActiveShiftIds = myAssignments
+                .filter(a => a.status !== 'completed' && a.status !== 'rejected' && a.status !== 'final_rejected')
+                .map(a => a.shiftId);
+            
+            const availableShifts = allShifts.filter(s => 
+                s.status === 'active' && 
+                !myActiveShiftIds.includes(s.id)
+            );
+            
+            const shiftsWithSpots = [];
+            for (const shift of availableShifts) {
+                const takenCount = await getActiveAssignmentsCount(shift.id);
+                const freeSpots = Math.max(0, shift.maxEmployees - takenCount);
+                shiftsWithSpots.push({ ...shift, takenCount, freeSpots });
+            }
+            
+            const myActive = myAssignments.filter(a => a.status === 'assigned');
+            const myCompleted = myAssignments.filter(a => a.status === 'completed' && !a.rejected);
+            const myRejected = myAssignments.filter(a => a.status === 'rejected');
+            const myFinalRejected = myAssignments.filter(a => a.status === 'final_rejected');
+            const totalEarned = myCompleted.filter(a => a.paid).reduce((s, a) => s + a.amount, 0);
+            const employee = await get('employees', currentEmployee.id);
+            const myReceipts = await getReceiptsByEmployee(currentEmployee.id);
+            
+            let availableHtml = '';
+            for (const shift of shiftsWithSpots) {
+                const spotsClass = shift.freeSpots === 0 ? 'full' : '';
+                availableHtml += `<div class="shift-item"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;"><strong><i class="fas fa-briefcase"></i> ${escapeHtml(shift.name)}</strong><button class="btn btn-success" onclick="window.takeShift('${shift.id}')" ${shift.freeSpots === 0 ? 'disabled style="opacity:0.5;cursor:not-allowed;"' : ''}><i class="fas fa-hand-peace"></i> Взять</button></div><div><i class="fas fa-calendar"></i> ${shift.date} | <i class="fas fa-clock"></i> ${shift.startTime}-${shift.endTime}</div><div><i class="fas fa-ruble-sign"></i> ${shift.hours} ч × ${shift.rate} ₽ = <strong>${shift.hours * shift.rate} ₽</strong></div><div><i class="fas fa-location-dot"></i> ${escapeHtml(shift.location || '-')}</div><div class="free-spots ${spotsClass}"><i class="fas fa-users"></i> Свободно мест: ${shift.freeSpots} из ${shift.maxEmployees}</div></div>`;
+            }
+            
+            let myShiftsHtml = '';
+            for (const a of myAssignments) {
+                const shift = await get('shifts', a.shiftId);
+                const shiftName = shift?.name || a.shiftName || 'Смена';
+                const shiftDate = a.shiftDate || shift?.date || '-';
+                let statusBadge = '', actionButton = '', rejectionHtml = '', retryBadge = '';
+                
+                if (a.retryCount >= 1 && a.status === 'assigned') {
+                    retryBadge = '<span class="badge-retry"><i class="fas fa-undo-alt"></i> Повторная попытка</span>';
+                }
+                
+                if (a.status === 'assigned') {
+                    statusBadge = '<span class="status-badge status-assigned"><i class="fas fa-hourglass-half"></i> Назначена</span>';
+                    actionButton = `<button class="btn btn-success" style="margin-top:12px;" onclick="window.completeAssignment(${a.id})"><i class="fas fa-check-circle"></i> Выполнена</button>`;
+                } else if (a.status === 'completed') {
+                    statusBadge = `<span class="status-badge status-completed"><i class="fas fa-check-circle"></i> ${a.paid ? 'Оплачена' : 'На проверке'}</span>`;
+                } else if (a.status === 'rejected') {
+                    statusBadge = '<span class="status-badge status-rejected"><i class="fas fa-times-circle"></i> Отклонена</span>';
+                    rejectionHtml = `<div class="rejection-reason"><i class="fas fa-comment"></i> Причина: ${escapeHtml(a.rejectionReason || 'Не указана')}</div>`;
+                    if (a.retryCount < 1) {
+                        actionButton = `<button class="btn btn-warning" style="margin-top:12px;" onclick="window.retryRejected(${a.id})"><i class="fas fa-undo"></i> Одна попытка исправить</button>`;
+                    } else {
+                        actionButton = `<button class="btn btn-secondary" disabled style="margin-top:12px;opacity:0.5;"><i class="fas fa-ban"></i> Попыток больше нет</button>`;
+                    }
+                } else if (a.status === 'final_rejected') {
+                    statusBadge = '<span class="status-badge status-final-rejected"><i class="fas fa-ban"></i> Окончательно отклонена</span>';
+                }
+                
+                myShiftsHtml += `<div class="shift-item"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;"><strong><i class="fas fa-briefcase"></i> ${escapeHtml(shiftName)}</strong>${statusBadge}${retryBadge}</div><div><i class="fas fa-calendar"></i> ${shiftDate}</div><div><i class="fas fa-ruble-sign"></i> ${a.amount} ₽</div>${rejectionHtml}${actionButton}</div>`;
+            }
+            
+            let receiptsHtml = '';
+            for (const r of myReceipts.slice(0, 5)) {
+                receiptsHtml += `<div class="receipt-row"><span class="label"><i class="fas fa-receipt"></i> ${r.receiptNumber}</span><span>${new Date(r.paidAt).toLocaleDateString()}</span><span class="value">${r.amount} ₽</span><button class="btn btn-secondary" style="padding:4px 12px;" onclick="window.showReceipt(${r.id})"><i class="fas fa-eye"></i></button></div>`;
+            }
+            
+            app.innerHTML = `
+                <div style="max-width: 900px; margin: 0 auto; padding: 20px;">
+                    <div class="card"><div class="card-header"><h3><i class="fas fa-user-circle"></i> ${escapeHtml(currentEmployee.name)}</h3><button class="btn btn-secondary" onclick="window.employeeLogout()"><i class="fas fa-sign-out-alt"></i> Выйти</button></div></div>
+                    <div class="stats-grid"><div class="stat-card"><div class="label"><i class="fas fa-tasks"></i> Активные смены</div><div class="value">${myActive.length}</div></div><div class="stat-card"><div class="label"><i class="fas fa-ruble-sign"></i> Заработано</div><div class="value">${totalEarned.toLocaleString()} ₽</div></div><div class="stat-card"><div class="label"><i class="fas fa-ban"></i> Отклонено</div><div class="value">${myRejected.length + myFinalRejected.length}</div></div><div class="stat-card"><div class="label"><i class="fas fa-receipt"></i> Квитанций</div><div class="value">${myReceipts.length}</div></div></div>
+                    <div class="card"><div class="card-header"><h3><i class="fas fa-calendar-plus"></i> Доступные смены</h3></div>${availableShifts.length === 0 ? '<div class="alert alert-info"><i class="fas fa-info-circle"></i> Нет доступных смен</div>' : availableHtml}</div>
+                    <div class="card"><div class="card-header"><h3><i class="fas fa-list-check"></i> Мои смены</h3></div>${myAssignments.length === 0 ? '<div class="alert alert-info"><i class="fas fa-info-circle"></i> Нет назначенных смен</div>' : myShiftsHtml}</div>
+                    <div class="card"><div class="card-header"><h3><i class="fas fa-key"></i> Мой код для выплаты</h3><button class="btn btn-secondary" onclick="window.regenerateMyCode()"><i class="fas fa-sync-alt"></i> Обновить</button></div><div class="code-display">${employee?.paymentCode || '------'}</div><div class="alert alert-info" style="margin-top:16px;"><i class="fas fa-info-circle"></i> Сообщите этот код администратору для получения выплаты. Код действителен 24 часа.</div></div>
+                    <div class="card"><div class="card-header"><h3><i class="fas fa-receipt"></i> Мои квитанции</h3></div>${receiptsHtml || '<div class="alert alert-info">Нет квитанций</div>'}</div>
+                </div>
+            `;
+        } else {
+            app.innerHTML = `<div class="login-container"><div class="login-card"><div style="font-size:3rem;color:#f59e0b;margin-bottom:16px;"><i class="fas fa-landmark"></i></div><h1>МФЦ ПРО</h1><p>Система учёта смен</p><div id="loginForm"><div class="form-group"><label><i class="fas fa-user"></i> ID / Табельный номер</label><input type="text" id="loginId" placeholder="Введите ID"></div><div class="form-group"><label><i class="fas fa-lock"></i> Пароль</label><input type="password" id="loginPassword" placeholder="Введите пароль"></div><button class="btn btn-primary" style="width:100%;" onclick="window.handleAdminLogin()"><i class="fas fa-sign-in-alt"></i> Войти как администратор</button><div class="toggle-login" onclick="window.showEmployeeLogin()">Войти как сотрудник →</div></div></div></div>`;
+        }
+    }
+
+    async function renderAdminView(view, activeShifts, archivedShifts, employees, assignments, receipts, totalPaid, pendingCount) {
+        if (view === 'dashboard') {
+            const activeEmployees = employees.filter(e => e.active !== false);
+            return `<div class="stats-grid"><div class="stat-card"><div class="label"><i class="fas fa-calendar-check"></i> Активные смены</div><div class="value">${activeShifts.length}</div></div><div class="stat-card"><div class="label"><i class="fas fa-archive"></i> Архив</div><div class="value">${archivedShifts.length}</div></div><div class="stat-card"><div class="label"><i class="fas fa-users"></i> Сотрудников</div><div class="value">${activeEmployees.length}</div></div><div class="stat-card"><div class="label"><i class="fas fa-hourglass-half"></i> На проверке</div><div class="value">${pendingCount}</div></div><div class="stat-card"><div class="label"><i class="fas fa-ruble-sign"></i> Всего выплачено</div><div class="value">${totalPaid.toLocaleString()} ₽</div></div></div>
+            <div class="card"><div class="card-header"><h3><i class="fas fa-bolt"></i> Быстрые действия</h3></div><div style="display:flex;gap:12px;flex-wrap:wrap;"><button class="btn btn-primary" onclick="window.setView('shifts')"><i class="fas fa-plus"></i> Создать смену</button><button class="btn btn-success" onclick="window.setView('employees')"><i class="fas fa-user-plus"></i> Добавить сотрудника</button><button class="btn btn-warning" onclick="window.setView('pending')"><i class="fas fa-clipboard-list"></i> Проверить смены (${pendingCount})</button></div></div>`;
+        }
+        
+        if (view === 'shifts') {
+            let shiftsHtml = '';
+            for (const s of activeShifts) {
+                const taken = await getActiveAssignmentsCount(s.id);
+                shiftsHtml += `<tr><td><i class="fas fa-briefcase"></i> ${escapeHtml(s.name)}</td><td>${s.date}</td><td>${s.startTime}-${s.endTime}</td><td>${s.hours}</td><td>${s.rate} ₽</td><td>${s.maxEmployees}</td><td>${taken}/${s.maxEmployees}</td><td><button class="btn btn-secondary" style="padding:6px 12px;" onclick="window.editShift('${s.id}')"><i class="fas fa-edit"></i></button> <button class="btn btn-danger" style="padding:6px 12px;" onclick="window.deleteShiftConfirm('${s.id}')"><i class="fas fa-trash"></i></button> <button class="btn btn-warning" style="padding:6px 12px;" onclick="window.openAssignModal('${s.id}')"><i class="fas fa-user-plus"></i></button> <button class="btn btn-primary" style="padding:6px 12px;" onclick="window.showQrCode('${s.id}', '${escapeHtml(s.name)}')"><i class="fas fa-qrcode"></i></button></td></tr>`;
+            }
+            return `<div class="card"><div class="card-header"><h3><i class="fas fa-plus-circle"></i> Создать смену</h3><button class="btn btn-primary" onclick="window.openShiftModal()"><i class="fas fa-plus"></i> Новая смена</button></div></div>
+            <div class="card"><div class="card-header"><h3><i class="fas fa-table-list"></i> Активные смены</h3></div><table><thead><tr><th>Название</th><th>Дата</th><th>Время</th><th>Часы</th><th>Ставка</th><th>Лимит</th><th>Занято</th><th></th></tr></thead><tbody>${shiftsHtml}</tbody>}一层</div>
+            <div id="shiftModal" class="modal"><div class="modal-content" id="shiftModalContent"></div></div>
+            <div id="assignModal" class="modal"><div class="modal-content" id="assignModalContent"></div></div>`;
+        }
+        
+        if (view === 'archive') {
+            let archiveHtml = '';
+            for (const s of archivedShifts) {
+                archiveHtml += `<div class="shift-item"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;"><strong><i class="fas fa-archive"></i> ${escapeHtml(s.name)}</strong><span class="status-badge status-archived">Архив</span></div><div><i class="fas fa-calendar"></i> ${s.date}</div><div><i class="fas fa-clock"></i> ${s.startTime}-${s.endTime}</div><div><i class="fas fa-ruble-sign"></i> ${s.hours} ч × ${s.rate} ₽</div><button class="btn btn-secondary" style="margin-top:12px;" onclick="window.restoreShift('${s.id}')"><i class="fas fa-trash-restore"></i> Восстановить</button></div>`;
+            }
+            return `<div class="card"><div class="card-header"><h3><i class="fas fa-archive"></i> Архив смен (${archivedShifts.length})</h3></div>${archiveHtml || '<div class="alert alert-info">Архив пуст</div>'}</div>`;
+        }
+        
+        if (view === 'pending') {
+            const pendingAssignments = assignments.filter(a => a.status === 'completed' && !a.paid && !a.rejected);
+            let pendingHtml = '';
+            for (const a of pendingAssignments) {
+                const employee = await get('employees', a.employeeId);
+                const shift = await get('shifts', a.shiftId);
+                const retryInfo = a.retryCount >= 1 ? '<span class="badge-retry"><i class="fas fa-undo-alt"></i> Повторная</span>' : '';
+                pendingHtml += `<div class="shift-item"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;"><strong><i class="fas fa-user"></i> ${escapeHtml(employee?.name || a.employeeId)}</strong><span class="status-badge status-completed"><i class="fas fa-check-circle"></i> Готово</span>${retryInfo}</div><div><i class="fas fa-briefcase"></i> Смена: ${escapeHtml(shift?.name || a.shiftName)} | ${a.shiftDate}</div><div><i class="fas fa-ruble-sign"></i> Сумма: ${a.amount} ₽</div><div><i class="fas fa-calendar-check"></i> Выполнена: ${a.completedAt ? new Date(a.completedAt).toLocaleString() : '-'}</div><div style="display:flex;gap:12px;margin-top:16px;"><button class="btn btn-success" onclick="window.approveShift(${a.id})"><i class="fas fa-thumbs-up"></i> Одобрить и выплатить</button><button class="btn btn-danger" onclick="window.rejectShift(${a.id})"><i class="fas fa-thumbs-down"></i> Отклонить</button></div></div>`;
+            }
+            return `<div class="card"><div class="card-header"><h3><i class="fas fa-clipboard-list"></i> Смены на проверке (${pendingAssignments.length})</h3></div>${pendingAssignments.length === 0 ? '<div class="alert alert-info"><i class="fas fa-info-circle"></i> Нет смен на проверке</div>' : pendingHtml}</div>
+            <div id="rejectModal" class="modal"><div class="modal-content"><h3><i class="fas fa-ban"></i> Отклонить смену</h3><div class="form-group"><label>Причина отклонения</label><textarea id="rejectReason" rows="3" placeholder="Укажите причину..."></textarea></div><div style="display:flex;gap:10px;"><button class="btn btn-secondary" onclick="window.closeRejectModal()">Отмена</button><button class="btn btn-danger" onclick="window.confirmReject()">Отклонить</button></div></div></div>`;
+        }
+        
+        if (view === 'employees') {
+            let employeesHtml = '';
+            for (const e of employees) {
+                employeesHtml += `<tr><td>${escapeHtml(e.id)}</td><td>${escapeHtml(e.name)}</td><td>${escapeHtml(e.position || '-')}</td><td>${escapeHtml(e.phone || '-')}</td><td><span class="status-badge ${e.active !== false ? 'status-active' : 'status-completed'}">${e.active !== false ? 'Активен' : 'Заблокирован'}</span></td><td><button class="btn btn-secondary" style="padding:6px 12px;" onclick="window.editEmployee('${e.id}')"><i class="fas fa-edit"></i></button> <button class="btn btn-warning" style="padding:6px 12px;" onclick="window.openAssignForEmployee('${e.id}')"><i class="fas fa-calendar-plus"></i></button> <button class="btn btn-danger" style="padding:6px 12px;" onclick="window.toggleEmployeeStatus('${e.id}')"><i class="fas ${e.active !== false ? 'fa-lock' : 'fa-unlock-alt'}"></i></button></td></tr>`;
+            }
+            return `<div class="card"><div class="card-header"><h3><i class="fas fa-user-plus"></i> Создать сотрудника</h3><button class="btn btn-primary" onclick="window.openEmployeeModal()"><i class="fas fa-plus"></i> Новый сотрудник</button></div></div>
+            <div class="card"><div class="card-header"><h3><i class="fas fa-users"></i> Список сотрудников</h3></div><table><thead><tr><th>Табельный номер</th><th>ФИО</th><th>Должность</th><th>Телефон</th><th>Статус</th><th></th></tr></thead><tbody>${employeesHtml}</tbody>}一层</div>
+            <div id="employeeModal" class="modal"><div class="modal-content" id="employeeModalContent"></div></div>`;
+        }
+        
+        if (view === 'assignments') {
+            let assignmentsHtml = '';
+            for (const a of assignments) {
+                const shift = await get('shifts', a.shiftId);
+                const emp = await get('employees', a.employeeId);
+                const shiftName = shift?.name || a.shiftName || '-';
+                const shiftDate = shift?.date || a.shiftDate || '-';
+                const employeeName = emp?.name || a.employeeName || a.employeeId;
+                let statusText = '', statusClass = '';
+                if (a.status === 'assigned') { statusText = 'Назначена'; statusClass = 'assigned'; }
+                else if (a.status === 'completed') { statusText = a.paid ? 'Оплачена' : (a.rejected ? 'Отклонена' : 'Выполнена'); statusClass = a.paid ? 'paid' : (a.rejected ? 'rejected' : 'completed'); }
+                else if (a.status === 'rejected') { statusText = 'Отклонена (есть попытка)'; statusClass = 'rejected'; }
+                else if (a.status === 'final_rejected') { statusText = 'Окончательно отклонена'; statusClass = 'final-rejected'; }
+                assignmentsHtml += `</tr><td>${escapeHtml(employeeName)}</td><td>${escapeHtml(shiftName)}</td><td>${shiftDate}</td><td>${a.amount} ₽</td><td><span class="status-badge status-${statusClass}">${statusText}</span></td><td>${a.paid ? '✅ Оплачена' : '⏳ Ожидает'}</td><td>${a.status === 'assigned' ? `<button class="btn btn-success" style="padding:6px 12px;" onclick="window.completeAssignment(${a.id})"><i class="fas fa-check"></i></button>` : ''} <button class="btn btn-danger" style="padding:6px 12px;" onclick="window.deleteAssignmentConfirm(${a.id})"><i class="fas fa-trash"></i></button></td></tr>`;
+            }
+            return `<div class="card"><div class="card-header"><h3><i class="fas fa-tasks"></i> Все назначения</h3></div><table><thead><tr><th>Сотрудник</th><th>Смена</th><th>Дата</th><th>Сумма</th><th>Статус</th><th>Оплата</th><th></th></tr></thead><tbody>${assignmentsHtml}</tbody></table></div>`;
+        }
+        
+        if (view === 'receipts') {
+            const allReceipts = await getAllReceipts();
+            let receiptsHtml = '';
+            for (const r of allReceipts.reverse()) {
+                receiptsHtml += `<div class="shift-item"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;"><strong><i class="fas fa-receipt"></i> ${r.receiptNumber}</strong><span class="status-badge status-paid">Выплачено</span></div><div><i class="fas fa-user"></i> Сотрудник: ${escapeHtml(r.employeeName)}</div><div><i class="fas fa-briefcase"></i> Смена: ${escapeHtml(r.shiftName)} | ${r.shiftDate}</div><div><i class="fas fa-ruble-sign"></i> Сумма: ${r.amount} ₽</div><div><i class="fas fa-calendar-check"></i> Дата выплаты: ${new Date(r.paidAt).toLocaleString()}</div><div><i class="fas fa-user-shield"></i> Выдал: ${r.paidBy}</div><button class="btn btn-secondary" style="margin-top:12px;" onclick="window.showReceipt(${r.id})"><i class="fas fa-print"></i> Печать квитанции</button></div>`;
+            }
+            return `<div class="card"><div class="card-header"><h3><i class="fas fa-receipt"></i> Все квитанции (${allReceipts.length})</h3></div>${receiptsHtml || '<div class="alert alert-info">Нет квитанций</div>'}</div>`;
+        }
+        return '<div class="card"><p>Выберите раздел</p></div>';
+    }
+
+    // ==================== ГЛОБАЛЬНЫЕ ФУНКЦИИ ====================
+    window.setView = function(view) { currentView = view; render(); };
+    window.toggleSidebar = function() { document.getElementById('sidebar')?.classList.toggle('show'); };
+    window.showQrCode = showQrCode; window.closeQrModal = closeQrModal;
+    window.restoreShift = async function(id) { 
+        const shift = await get('shifts', id);
+        if (shift) { shift.status = 'active'; await put('shifts', shift); render(); alert('Смена восстановлена из архива'); }
+    };
+    
+    window.showReceipt = async function(receiptId) {
+        const receipt = await get('receipts', receiptId);
+        if (!receipt) return;
+        const modal = document.getElementById('receiptModal');
+        document.getElementById('receiptModalContent').innerHTML = `
+            <div class="receipt">
+                <div class="receipt-header"><h4><i class="fas fa-receipt"></i> КВИТАНЦИЯ №${receipt.receiptNumber}</h4><p>МФЦ ПРО - Официальный документ</p></div>
+                <div class="receipt-row"><span class="label">Сотрудник:</span><span class="value">${escapeHtml(receipt.employeeName)}</span></div>
+                <div class="receipt-row"><span class="label">Смена:</span><span class="value">${escapeHtml(receipt.shiftName)}</span></div>
+                <div class="receipt-row"><span class="label">Дата смены:</span><span class="value">${receipt.shiftDate}</span></div>
+                <div class="receipt-row"><span class="label">Дата выплаты:</span><span class="value">${new Date(receipt.paidAt).toLocaleString()}</span></div>
+                <div class="receipt-row"><span class="label">Выдал:</span><span class="value">${receipt.paidBy}</span></div>
+                <div class="receipt-total"><div class="receipt-row"><span class="label">ИТОГО ВЫПЛАЧЕНО:</span><span class="value" style="font-size:1.8rem;">${receipt.amount} ₽</span></div></div>
+                <div style="text-align:center; margin-top:20px;"><small>Документ сгенерирован автоматически • МФЦ ПРО</small></div>
+            </div>
+            <button class="btn btn-secondary" style="margin-top:20px; width:100%;" onclick="window.closeReceiptModal()"><i class="fas fa-times"></i> Закрыть</button>
+        `;
+        modal.classList.add('active');
+    };
+    window.closeReceiptModal = function() { document.getElementById('receiptModal').classList.remove('active'); };
+    
+    window.handleAdminLogin = async function() { if (await adminLogin(document.getElementById('loginId').value, document.getElementById('loginPassword').value)) render(); else alert('Неверный ID или пароль'); };
+    window.handleEmployeeLogin = async function() { if (await employeeLogin(document.getElementById('loginId').value, document.getElementById('loginPassword').value)) render(); else alert('Неверный табельный номер или пароль'); };
+    window.showEmployeeLogin = function() { document.getElementById('loginForm').innerHTML = `<div class="form-group"><label><i class="fas fa-id-card"></i> Табельный номер</label><input type="text" id="loginId"></div><div class="form-group"><label><i class="fas fa-lock"></i> Пароль</label><input type="password" id="loginPassword"></div><button class="btn btn-primary" style="width:100%;" onclick="window.handleEmployeeLogin()"><i class="fas fa-sign-in-alt"></i> Войти как сотрудник</button><div class="toggle-login" onclick="window.showAdminLogin()"><i class="fas fa-arrow-left"></i> Войти как администратор</div>`; };
+    window.showAdminLogin = function() { document.getElementById('loginForm').innerHTML = `<div class="form-group"><label><i class="fas fa-user-shield"></i> ID администратора</label><input type="text" id="loginId"></div><div class="form-group"><label><i class="fas fa-lock"></i> Пароль</label><input type="password" id="loginPassword"></div><button class="btn btn-primary" style="width:100%;" onclick="window.handleAdminLogin()"><i class="fas fa-sign-in-alt"></i> Войти как администратор</button><div class="toggle-login" onclick="window.showEmployeeLogin()">Войти как сотрудник →</div>`; };
+    window.logout = function() { currentUser = null; sessionStorage.removeItem('currentUser'); render(); };
+    window.employeeLogout = function() { currentEmployee = null; sessionStorage.removeItem('currentEmployee'); render(); };
+    
+    window.takeShift = async function(shiftId) { try{ await assignShiftToEmployee(shiftId, currentEmployee.id); alert('✅ Смена взята!'); render(); } catch(e){ alert(e.message); } };
+    window.completeAssignment = async function(id) { if(confirm('Отметить как выполненную? Отправить на проверку администратору?')){ await updateAssignmentStatus(id, 'completed'); alert('✅ Смена отправлена на проверку администратору!'); render(); } };
+    window.retryRejected = async function(id) { try{ await retryRejectedAssignment(id); alert('✅ Смена возвращена на доработку! У вас одна попытка исправить.'); render(); } catch(e){ alert(e.message); } };
+    window.deleteAssignmentConfirm = async function(id) { if(confirm('Удалить назначение?')){ await deleteAssignment(id); render(); } };
+    window.regenerateMyCode = async function() { await regenerateEmployeeCode(currentEmployee.id); alert('🔑 Ваш код обновлён!'); render(); };
+    
+    window.approveShift = async function(id) { if(confirm('Одобрить и выплатить эту смену?')){ try{ const result = await approveAndPayAssignment(id); alert(`✅ Смена одобрена и оплачена! Смена отправлена в архив.${result.newCode ? ` Новый код сотрудника: ${result.newCode}` : ''}`); render(); } catch(e){ alert(e.message); } } };
+    
+    let currentRejectId = null;
+    window.rejectShift = function(id) { currentRejectId = id; document.getElementById('rejectModal').classList.add('active'); document.getElementById('rejectReason').value = ''; };
+    window.closeRejectModal = function() { document.getElementById('rejectModal').classList.remove('active'); currentRejectId = null; };
+    window.confirmReject = async function() { const reason = document.getElementById('rejectReason').value; if(!reason){ alert('Укажите причину отклонения'); return; } await updateAssignmentStatus(currentRejectId, 'rejected', reason); alert('❌ Смена отклонена. У сотрудника будет одна попытка исправить.'); window.closeRejectModal(); render(); };
+    
+    window.openShiftModal = function() { const modal = document.getElementById('shiftModal'); document.getElementById('shiftModalContent').innerHTML = `<h3><i class="fas fa-plus-circle"></i> Новая смена</h3><div class="form-group"><label>Название</label><input type="text" id="shiftName" placeholder="Например: Утренняя смена"></div><div class="form-group"><label>Дата</label><input type="date" id="shiftDate"></div><div class="form-group"><label>Время начала</label><input type="time" id="shiftStart" value="09:00"></div><div class="form-group"><label>Время окончания</label><input type="time" id="shiftEnd" value="18:00"></div><div class="form-group"><label>Часы работы</label><input type="number" id="shiftHours" step="0.5"></div><div class="form-group"><label>Ставка за час (₽)</label><input type="number" id="shiftRate" value="350"></div><div class="form-group"><label>Максимум сотрудников</label><input type="number" id="shiftMax" value="2"></div><div class="form-group"><label>Место проведения</label><input type="text" id="shiftLocation" placeholder="Кабинет/Зал"></div><div class="form-group"><label>Описание</label><textarea id="shiftDesc" rows="3"></textarea></div><div style="display:flex;gap:10px;"><button class="btn btn-secondary" onclick="window.closeShiftModal()">Отмена</button><button class="btn btn-primary" onclick="window.saveNewShift()">Сохранить</button></div>`; modal.classList.add('active'); };
+    window.closeShiftModal = function() { document.getElementById('shiftModal').classList.remove('active'); };
+    window.saveNewShift = async function() { await createShift({ name: document.getElementById('shiftName').value, date: document.getElementById('shiftDate').value, startTime: document.getElementById('shiftStart').value, endTime: document.getElementById('shiftEnd').value, hours: document.getElementById('shiftHours').value, rate: document.getElementById('shiftRate').value, maxEmployees: document.getElementById('shiftMax').value, location: document.getElementById('shiftLocation').value, description: document.getElementById('shiftDesc').value }); window.closeShiftModal(); render(); };
+    window.editShift = async function(id) { const s = await get('shifts', id); const modal = document.getElementById('shiftModal'); document.getElementById('shiftModalContent').innerHTML = `<h3><i class="fas fa-edit"></i> Редактировать смену</h3><div class="form-group"><label>Название</label><input type="text" id="shiftName" value="${escapeHtml(s.name)}"></div><div class="form-group"><label>Дата</label><input type="date" id="shiftDate" value="${s.date}"></div><div class="form-group"><label>Время начала</label><input type="time" id="shiftStart" value="${s.startTime}"></div><div class="form-group"><label>Время окончания</label><input type="time" id="shiftEnd" value="${s.endTime}"></div><div class="form-group"><label>Часы</label><input type="number" id="shiftHours" step="0.5" value="${s.hours}"></div><div class="form-group"><label>Ставка</label><input type="number" id="shiftRate" value="${s.rate}"></div><div class="form-group"><label>Лимит</label><input type="number" id="shiftMax" value="${s.maxEmployees}"></div><div class="form-group"><label>Место</label><input type="text" id="shiftLocation" value="${escapeHtml(s.location || '')}"></div><div class="form-group"><label>Описание</label><textarea id="shiftDesc" rows="3">${escapeHtml(s.description || '')}</textarea></div><div style="display:flex;gap:10px;"><button class="btn btn-secondary" onclick="window.closeShiftModal()">Отмена</button><button class="btn btn-primary" onclick="window.updateExistingShift('${id}')">Сохранить</button></div>`; modal.classList.add('active'); };
+    window.updateExistingShift = async function(id) { await updateShift(id, { name: document.getElementById('shiftName').value, date: document.getElementById('shiftDate').value, startTime: document.getElementById('shiftStart').value, endTime: document.getElementById('shiftEnd').value, hours: parseFloat(document.getElementById('shiftHours').value), rate: parseFloat(document.getElementById('shiftRate').value), maxEmployees: parseInt(document.getElementById('shiftMax').value), location: document.getElementById('shiftLocation').value, description: document.getElementById('shiftDesc').value }); window.closeShiftModal(); render(); };
+    window.deleteShiftConfirm = async function(id) { if(confirm('Удалить смену? Все назначения будут удалены.')){ await deleteShift(id); render(); } };
+    
+    window.openAssignModal = async function(shiftId) { const employees = await getAll('employees'); const active = employees.filter(e => e.active !== false); const shift = await get('shifts', shiftId); const taken = await getActiveAssignmentsCount(shiftId); const free = shift.maxEmployees - taken; if(free <= 0) { alert('❌ Нет свободных мест на эту смену'); return; } const modal = document.getElementById('assignModal'); document.getElementById('assignModalContent').innerHTML = `<h3><i class="fas fa-user-plus"></i> Назначить смену (свободно мест: ${free})</h3><div class="form-group"><label>Сотрудник</label><select id="assignEmployeeId"><option value="">-- Выберите --</option>${active.map(e => `<option value="${e.id}">${escapeHtml(e.name)} (${e.id})</option>`).join('')}</select></div><div style="display:flex;gap:10px;"><button class="btn btn-secondary" onclick="window.closeAssignModal()">Отмена</button><button class="btn btn-primary" onclick="window.confirmAssign('${shiftId}')">Назначить</button></div>`; modal.classList.add('active'); };
+    window.openAssignForEmployee = async function(employeeId) { const shifts = await getAll('shifts'); const active = shifts.filter(s => s.status === 'active'); const modal = document.getElementById('assignModal'); document.getElementById('assignModalContent').innerHTML = `<h3><i class="fas fa-calendar-plus"></i> Назначить смену</h3><div class="form-group"><label>Смена</label><select id="assignShiftId"><option value="">-- Выберите --</option>${active.map(s => `<option value="${s.id}">${escapeHtml(s.name)} (${s.date})</option>`).join('')}</select></div><div style="display:flex;gap:10px;"><button class="btn btn-secondary" onclick="window.closeAssignModal()">Отмена</button><button class="btn btn-primary" onclick="window.confirmAssignForEmployee('${employeeId}')">Назначить</button></div>`; modal.classList.add('active'); };
+    window.confirmAssign = async function(shiftId) { const empId = document.getElementById('assignEmployeeId').value; if(!empId){ alert('Выберите сотрудника'); return; } try{ await assignShiftToEmployee(shiftId, empId); alert('✅ Смена назначена!'); window.closeAssignModal(); render(); } catch(e){ alert(e.message); } };
+    window.confirmAssignForEmployee = async function(employeeId) { const shiftId = document.getElementById('assignShiftId').value; if(!shiftId){ alert('Выберите смену'); return; } try{ await assignShiftToEmployee(shiftId, employeeId); alert('✅ Смена назначена!'); window.closeAssignModal(); render(); } catch(e){ alert(e.message); } };
+    window.closeAssignModal = function() { document.getElementById('assignModal').classList.remove('active'); };
+    
+    window.openEmployeeModal = function() { const modal = document.getElementById('employeeModal'); document.getElementById('employeeModalContent').innerHTML = `<h3><i class="fas fa-user-plus"></i> Новый сотрудник</h3><div class="form-group"><label>Табельный номер</label><input type="text" id="empId" placeholder="Уникальный ID"></div><div class="form-group"><label>ФИО</label><input type="text" id="empName" placeholder="Фамилия Имя Отчество"></div><div class="form-group"><label>Должность</label><input type="text" id="empPosition"></div><div class="form-group"><label>Телефон</label><input type="text" id="empPhone"></div><div class="form-group"><label>Пароль</label><input type="password" id="empPassword" placeholder="Пароль для входа"></div><div style="display:flex;gap:10px;"><button class="btn btn-secondary" onclick="window.closeEmployeeModal()">Отмена</button><button class="btn btn-primary" onclick="window.saveNewEmployee()">Сохранить</button></div>`; modal.classList.add('active'); };
+    window.closeEmployeeModal = function() { document.getElementById('employeeModal').classList.remove('active'); };
+    window.saveNewEmployee = async function() { await createEmployee({ id: document.getElementById('empId').value, name: document.getElementById('empName').value, position: document.getElementById('empPosition').value, phone: document.getElementById('empPhone').value, password: document.getElementById('empPassword').value }); window.closeEmployeeModal(); render(); };
+    window.editEmployee = async function(id) { const e = await get('employees', id); const modal = document.getElementById('employeeModal'); document.getElementById('employeeModalContent').innerHTML = `<h3><i class="fas fa-edit"></i> Редактировать сотрудника</h3><div class="form-group"><label>ФИО</label><input type="text" id="empName" value="${escapeHtml(e.name)}"></div><div class="form-group"><label>Должность</label><input type="text" id="empPosition" value="${escapeHtml(e.position || '')}"></div><div class="form-group"><label>Телефон</label><input type="text" id="empPhone" value="${escapeHtml(e.phone || '')}"></div><div class="form-group"><label>Новый пароль</label><input type="password" id="empPassword" placeholder="Оставьте пустым"></div><div style="display:flex;gap:10px;"><button class="btn btn-secondary" onclick="window.closeEmployeeModal()">Отмена</button><button class="btn btn-primary" onclick="window.updateExistingEmployee('${id}')">Сохранить</button></div>`; modal.classList.add('active'); };
+    window.updateExistingEmployee = async function(id) { const data = { name: document.getElementById('empName').value, position: document.getElementById('empPosition').value, phone: document.getElementById('empPhone').value }; const pwd = document.getElementById('empPassword').value; if(pwd) data.password = pwd; await updateEmployee(id, data); window.closeEmployeeModal(); render(); };
+    window.toggleEmployeeStatus = async function(id) { const e = await get('employees', id); if(e){ e.active = !e.active; await put('employees', e); render(); } };
+    
+    function escapeHtml(str) { if(!str) return ''; return String(str).replace(/[&<>]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[m])); }
+    
+    const urlParams = new URLSearchParams(window.location.search);
+    const shiftParam = urlParams.get('shift');
+    if (shiftParam) { setTimeout(() => { if(!currentUser && !currentEmployee) alert('📱 Отсканирован QR-код смены. Войдите в систему, чтобы взять смену.'); }, 500); }
+    
+    (async function start() {
+        await openDatabase();
+        let admin = await get('settings', 'admin');
+        if (!admin) {
+            await put('settings', { key: 'admin', id: 'admin', passwordHash: await hashPassword('admin123') });
+        }
+        const demoShifts = await getAll('shifts');
+        if (demoShifts.length === 0) {
+            const today = new Date().toISOString().split('T')[0];
+            await createShift({ name: 'Утренняя консультация', date: today, startTime: '09:00', endTime: '13:00', hours: 4, rate: 350, description: 'Приём граждан, консультирование', location: 'Зал №1', maxEmployees: 2 });
+            await createShift({ name: 'Дневная смена', date: today, startTime: '13:00', endTime: '18:00', hours: 5, rate: 400, description: 'Работа с документами, сканирование', location: 'Зал №2', maxEmployees: 1 });
+        }
+        isReady = true;
+        const savedUser = sessionStorage.getItem('currentUser');
+        const savedEmployee = sessionStorage.getItem('currentEmployee');
+        if (savedUser) currentUser = JSON.parse(savedUser);
+        if (savedEmployee) currentEmployee = JSON.parse(savedEmployee);
+        await render();
+    })();
+</script>
+</body>
+  </html>
